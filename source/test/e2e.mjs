@@ -1,0 +1,32 @@
+// Real-time, UI-driven run: real clicks and key presses against the normal game loop (no test hooks driving frames).
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--window-size=1280,720'] });
+const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 }); const errs = [];
+p.on('pageerror', (e) => { errs.push(e.message); console.log('[pageerror]', e.message); });
+p.on('console', (m) => { if (m.type() === 'error' && !/fonts|ERR_|Failed to load/.test(m.text())) { errs.push(m.text()); console.log('[console.error]', m.text().slice(0, 200)); } });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const click = async (sel) => { await p.waitForSelector(sel, { timeout: 8000 }); await p.click(sel); await sleep(350); };
+await p.goto('http://localhost:8765/index.html', { waitUntil: 'load' }); await p.waitForFunction('window.READY === true'); await sleep(800);
+await p.screenshot({ path: 'tmp/e_title.jpg', type: 'jpeg', quality: 85 });
+await p.keyboard.press('Enter'); await sleep(500);
+console.log('after title:', await p.evaluate(() => G.state));
+await p.screenshot({ path: 'tmp/e_main.jpg', type: 'jpeg', quality: 85 });
+await click('[data-a="solo"]'); console.log('state', await p.evaluate(() => G.state));
+await click('[data-a="hero"][data-v="3"]'); await click('[data-a="start"]'); await sleep(1500);
+console.log('in adventure:', await p.evaluate(() => ({ kind: G.kind, dlg: !!G.mode.dlg, hero: G.mode.me.hero.name })));
+const fps = await p.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 > 2000) res(n / 2); else requestAnimationFrame(f); }; requestAnimationFrame(f); })); console.log('software-rendered fps here:', fps);
+for (let i = 0; i < 80 && await p.evaluate(() => !!G.mode.dlg || G.mode.time < 1.2); i++) { await p.keyboard.press('Space'); await sleep(500); }   // advance the intro dialogue
+console.log('dialogue over:', await p.evaluate(() => !G.mode.dlg));
+const z0 = await p.evaluate(() => G.mode.me.z);
+await p.keyboard.down('KeyW'); await sleep(6000); await p.keyboard.press('Space'); await sleep(900); await p.keyboard.press('KeyJ'); await sleep(900); await p.keyboard.up('KeyW');
+console.log('walked:', await p.evaluate((z0) => ({ dz: +(G.mode.me.z - z0).toFixed(1), y: +G.mode.me.y.toFixed(2), sparks: G.mode.got, fps: Math.round(1000 / 16) }), z0));
+await p.screenshot({ path: 'tmp/e_adv.jpg', type: 'jpeg', quality: 85 });
+await p.keyboard.press('Escape'); await sleep(400); console.log('pause menu:', await p.evaluate(() => document.querySelector('#screen h3')?.textContent));
+await click('[data-a="lobby"]'); console.log('state', await p.evaluate(() => G.state + ' mode=' + !!G.mode));
+await click('[data-a="mode"][data-v="race"]'); await click('[data-a="track"][data-v="1"]'); await click('[data-a="laps"][data-v="2"]'); await click('[data-a="start"]');
+await sleep(5200); await p.keyboard.down('ArrowUp'); await sleep(2500); await p.keyboard.down('ArrowLeft'); await sleep(500); await p.keyboard.up('ArrowLeft'); await sleep(1500);
+console.log('racing:', await p.evaluate(() => ({ kind: G.kind, speed: +G.mode.me.k.speed.toFixed(1), rank: G.mode.me.rank, rt: +G.mode.rt.toFixed(1), idx: G.mode.me.k.idx })));
+await p.screenshot({ path: 'tmp/e_race.jpg', type: 'jpeg', quality: 85 });
+await p.keyboard.up('ArrowUp'); await p.keyboard.press('Escape'); await sleep(400); await click('[data-a="lobby"]');
+console.log('back in lobby:', await p.evaluate(() => G.state), 'errors:', errs.length);
+await b.close(); process.exit(errs.length ? 1 : 0);

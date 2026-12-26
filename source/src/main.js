@@ -48,7 +48,8 @@ const app = {
 
   boot() {
     const d = save.load(), cv = $('#c');
-    gfx.init(cv); input.init(cv); ui.init();
+    try { gfx.init(cv); } catch (e) { window.__fail && window.__fail('This browser could not start 3D graphics (WebGL). Turn on hardware acceleration in the browser settings, or try another browser or device.'); throw e; }
+    input.init(cv); ui.init();
     if (input.touch) document.body.classList.add('touch');
     this.applySettings(true);
     this.menu = new MenuScene(); this.menu.set(d.hero, d.kart);

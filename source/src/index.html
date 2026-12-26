@@ -96,6 +96,12 @@ body.touch #h-race .speed{bottom:auto;top:56px;right:max(70px,env(safe-area-inse
 <div id="load"><div class="spin"></div><div class="dsp" id="loadmsg">Charging sparks...</div></div>
 <div id="rotate"><div><div style="font-size:60px">&#8635;</div>Turn your device sideways to play</div></div>
 <noscript>Spark Seven needs JavaScript and WebGL.</noscript>
+<script>
+// If the game cannot start (no WebGL, blocked script, old browser), say so instead of spinning forever.
+window.__fail = function (msg) { var l = document.getElementById('load'); if (!l) return; l.classList.remove('off'); l.innerHTML = '<div class="dsp" style="font-size:22px;color:#ffe860">Spark Seven could not start</div><div style="max-width:520px;text-align:center;padding:0 20px;line-height:1.4">' + msg + '</div>'; };
+window.addEventListener('error', function (e) { if (!window.READY) window.__fail(e && e.target && e.target.tagName === 'SCRIPT' ? 'The game file did not load. Check your connection and refresh the page.' : 'Something went wrong while starting: ' + ((e && e.message) || 'unknown error') + '. Try refreshing, or use a current version of Chrome, Edge, Safari or Firefox.'); }, true);
+setTimeout(function () { if (!window.READY && document.getElementById('loadmsg')) document.getElementById('loadmsg').textContent = 'Still loading... (slow connection?)'; }, 12000);
+</script>
 <script src="game.js"></script>
 </body>
 </html>

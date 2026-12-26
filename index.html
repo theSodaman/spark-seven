@@ -102,6 +102,6 @@ window.__fail = function (msg) { var l = document.getElementById('load'); if (!l
 window.addEventListener('error', function (e) { if (!window.READY) window.__fail(e && e.target && e.target.tagName === 'SCRIPT' ? 'The game file did not load. Check your connection and refresh the page.' : 'Something went wrong while starting: ' + ((e && e.message) || 'unknown error') + '. Try refreshing, or use a current version of Chrome, Edge, Safari or Firefox.'); }, true);
 setTimeout(function () { if (!window.READY && document.getElementById('loadmsg')) document.getElementById('loadmsg').textContent = 'Still loading... (slow connection?)'; }, 12000);
 </script>
-<script src="game.js?v=5413b6a168"></script>
+<script src="game.js?v=a54e22bdd6"></script>
 </body>
 </html>

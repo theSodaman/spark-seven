@@ -21,6 +21,13 @@ function wrapConn(conn) {
   conn.on('iceStateChanged', (s) => { if (s === 'failed' || s === 'closed' || s === 'disconnected') setTimeout(() => { if (!conn.open) closed(); }, 4000); });
   return link;
 }
+// connection diagnostics for the ?nettest page
+const dbg = (m) => { if (net.debug) net.debug(m); };
+function watch(conn, tag) {
+  const pc = conn.peerConnection; if (!pc || !net.debug) return; const seen = new Set();
+  pc.addEventListener('icecandidate', (e) => { if (!e.candidate) { dbg(tag + ': candidates done (' + ([...seen].join(', ') || 'none') + ')'); return; } const t = e.candidate.type + '/' + e.candidate.protocol + (/\.local/.test(e.candidate.address || '') ? '/mdns' : ''); seen.add(t); });
+  pc.addEventListener('iceconnectionstatechange', () => dbg(tag + ': ice ' + pc.iceConnectionState));
+}
 const PeerT = {
   host(onLink) {
     return new Promise((res, rej) => {
@@ -30,7 +37,7 @@ const PeerT = {
         let done = false;
         const to = setTimeout(() => { if (!done) { done = true; peer.destroy(); rej(new Error('Could not reach the matchmaking service. Check your internet connection and try again.')); } }, 15000);
         peer.on('open', () => { if (done) return; done = true; clearTimeout(to); res({ code, close: () => peer.destroy() }); });
-        peer.on('connection', (conn) => { conn.on('open', () => onLink(wrapConn(conn))); });
+        peer.on('connection', (conn) => { dbg('host: incoming connection'); watch(conn, 'host'); conn.on('open', () => onLink(wrapConn(conn))); });
         peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (e) { } }, 1500); });
         peer.on('error', (e) => {
           if (done) return;
@@ -47,11 +54,12 @@ const PeerT = {
       const fail = (m) => { if (!done) { done = true; clearTimeout(to); peer.destroy(); rej(new Error(m)); } };
       const to = setTimeout(() => fail('Could not connect to room ' + code + '. Check the code and try again.'), 20000);
       peer.on('open', () => {
-        const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+        dbg('guest: signaling ok');
+        const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' }); watch(conn, 'guest');
         conn.on('open', () => { if (done) return; done = true; clearTimeout(to); const l = wrapConn(conn); l.destroy = () => peer.destroy(); res(l); });
         conn.on('error', () => fail('Connection to the room failed.'));
       });
-      peer.on('error', (e) => fail(e.type === 'peer-unavailable' ? 'Room ' + code + ' was not found. Ask the host for the current code.' : 'Could not connect (' + e.type + ').'));
+      peer.on('error', (e) => { dbg('guest: peer error ' + e.type); fail(e.type === 'peer-unavailable' ? 'Room ' + code + ' was not found. Ask the host for the current code.' : 'Could not connect (' + e.type + ').'); });
     });
   },
 };

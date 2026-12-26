@@ -50,6 +50,7 @@ const app = {
   netTest(mode) {
     const l = $('#load'); l.innerHTML = '<pre id="nt" style="font:16px/1.5 monospace;white-space:pre-wrap;max-width:90vw;user-select:text"></pre>'; const log = (t) => { $('#nt').textContent += t + '\n'; };
     log('SPARK SEVEN ONLINE TEST (' + mode + ')'); const me = { name: mode === 'host' ? 'TestHost' : 'TestGuest', hero: 0, kart: {} };
+    net.debug = log;
     net.on('tping', (d, from) => { log('PING FROM PLAYER ' + from); net.toPlayer(from, 'tpong', d); }); net.on('tpong', (d) => log('ROUND TRIP OK ' + Math.round(performance.now() - d) + ' ms'));
     net.onJoin = (id) => log('PLAYER JOINED ' + id + ' (players: ' + net.count() + ')'); net.onLeave = (id) => log('PLAYER LEFT ' + id); net.onLost = () => log('HOST LOST');
     if (mode === 'host') net.host(me).then((c) => log('ROOM ' + c + ' OPEN'), (e) => log('HOST FAILED: ' + e.message));
